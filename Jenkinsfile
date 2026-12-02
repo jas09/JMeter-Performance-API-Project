@@ -48,6 +48,14 @@ pipeline {
 				'''
 			}
 		}
+		
+		stage('Performance Gate') {
+            steps {
+                bat '''
+                powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\\Evaluate-Performance.ps1" -JtlPath "Results\\Smoke_Test.jtl"
+                '''
+            }
+        }
     }
 
     post {
