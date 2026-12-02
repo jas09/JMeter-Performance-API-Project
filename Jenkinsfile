@@ -29,6 +29,7 @@ pipeline {
 
 				"%JMETER_HOME%\\bin\\jmeter.bat" ^
 				-n ^
+				-JtestRun=CI_Smoke_%BUILD_NUMBER% ^
 				-t "%TEST_PLAN%" ^
 				-l "Results\\Smoke_Test.jtl"
 				'''
