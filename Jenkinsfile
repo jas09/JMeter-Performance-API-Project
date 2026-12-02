@@ -22,22 +22,36 @@ pipeline {
         }
 
         stage('Run Smoke Test') {
-            steps {
-                bat '''
-                if not exist Results mkdir Results
+			steps {
+				bat '''
+				if not exist Results mkdir Results
+				if exist Results\\Smoke_Test.jtl del Results\\Smoke_Test.jtl
 
-                "%JMETER_HOME%\\bin\\jmeter.bat" ^
-                -n ^
-                -t "%TEST_PLAN%" ^
-                -l "Results\\Smoke_Test.jtl"
-                '''
-            }
-        }
+				"%JMETER_HOME%\\bin\\jmeter.bat" ^
+				-n ^
+				-t "%TEST_PLAN%" ^
+				-l "Results\\Smoke_Test.jtl"
+				'''
+			}
+		}
+
+		stage('Generate HTML Report') {
+			steps {
+				bat '''
+				if exist Reports\\Smoke_Test rmdir /s /q Reports\\Smoke_Test
+				if not exist Reports mkdir Reports
+
+				"%JMETER_HOME%\\bin\\jmeter.bat" ^
+				-g "Results\\Smoke_Test.jtl" ^
+				-o "Reports\\Smoke_Test"
+				'''
+			}
+		}
     }
 
     post {
         always {
-            archiveArtifacts artifacts: 'Results/**',
+            archiveArtifacts artifacts: 'Results/**,Reports/**',
                              allowEmptyArchive: true
         }
 
