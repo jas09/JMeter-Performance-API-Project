@@ -3,7 +3,6 @@ pipeline {
 
     environment {
         JMETER_HOME = 'D:\\Softwares\\apache-jmeter-5.6.3\\apache-jmeter-5.6.3'
-        TEST_PLAN = 'TestPlans/Smoke_Test.jmx'
     }
 
     stages {
@@ -21,55 +20,154 @@ pipeline {
             }
         }
 
-        stage('Run Smoke Test') {
-			steps {
-				bat '''
-				if not exist Results mkdir Results
-				if exist Results\\Smoke_Test.jtl del Results\\Smoke_Test.jtl
-
-				"%JMETER_HOME%\\bin\\jmeter.bat" ^
-				-n ^
-				-JtestRun=CI_Smoke_%BUILD_NUMBER% ^
-				-t "%TEST_PLAN%" ^
-				-l "Results\\Smoke_Test.jtl"
-				'''
-			}
-		}
-
-		stage('Generate HTML Report') {
-			steps {
-				bat '''
-				if exist Reports\\Smoke_Test rmdir /s /q Reports\\Smoke_Test
-				if not exist Reports mkdir Reports
-
-				"%JMETER_HOME%\\bin\\jmeter.bat" ^
-				-g "Results\\Smoke_Test.jtl" ^
-				-o "Reports\\Smoke_Test"
-				'''
-			}
-		}
-		
-		stage('Performance Gate') {
+        stage('Run All Performance Scenarios') {
             steps {
-                bat '''
-                powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\\Evaluate-Performance.ps1" -JtlPath "Results\\Smoke_Test.jtl"
-                '''
+                script {
+
+                    // All seven scenarios
+                    def scenarios = [
+                        [id: 'Smoke',      plan: 'Smoke_Test.jmx'],
+                        [id: 'Baseline',   plan: 'Baseline_Test.jmx'],
+                        [id: 'Load',       plan: 'Load_Test.jmx'],
+                        [id: 'Peak_Load',  plan: 'Peak_Load_Test.jmx'],
+                        [id: 'Stress_60',  plan: 'Stress_Test_60.jmx'],
+                        [id: 'Spike',      plan: 'Spike_Test.jmx'],
+                        [id: 'Soak',       plan: 'Soak_Test.jmx']
+                    ]
+
+                    def failedScenarios = []
+
+                    // Create output directories
+                    bat 'if not exist Results mkdir Results'
+                    bat 'if not exist Reports mkdir Reports'
+
+                    // Execute scenarios sequentially
+                    for (scenario in scenarios) {
+
+                        echo "========================================"
+                        echo "Starting scenario: ${scenario.id}"
+                        echo "========================================"
+
+                        def jtlFile = "Results\\${scenario.id}.jtl"
+                        def reportDir = "Reports\\${scenario.id}"
+
+                        // Remove previous results
+                        bat """
+                            if exist "${jtlFile}" del "${jtlFile}"
+                            if exist "${reportDir}" rmdir /s /q "${reportDir}"
+                        """
+
+                        // 1. Run JMeter test
+                        def jmeterStatus = bat(
+                            returnStatus: true,
+                            script: """
+                                "%JMETER_HOME%\\bin\\jmeter.bat" -n ^
+                                -JtestRun=CI_${scenario.id}_%BUILD_NUMBER% ^
+                                -t "TestPlans\\${scenario.plan}" ^
+                                -l "${jtlFile}"
+                            """
+                        )
+
+                        if (jmeterStatus != 0) {
+                            echo "JMeter execution FAILED: ${scenario.id}"
+                            failedScenarios.add("${scenario.id} - JMeter execution")
+                        } else {
+                            echo "JMeter execution PASSED: ${scenario.id}"
+                        }
+
+                        // 2. Generate HTML report if JTL exists
+                        def reportStatus = 0
+
+                        if (fileExists(jtlFile)) {
+
+                            reportStatus = bat(
+                                returnStatus: true,
+                                script: """
+                                    "%JMETER_HOME%\\bin\\jmeter.bat" ^
+                                    -g "${jtlFile}" ^
+                                    -o "${reportDir}"
+                                """
+                            )
+
+                            if (reportStatus != 0) {
+                                echo "HTML report generation FAILED: ${scenario.id}"
+                                failedScenarios.add("${scenario.id} - HTML report")
+                            } else {
+                                echo "HTML report generated: ${scenario.id}"
+                            }
+
+                        } else {
+                            echo "No JTL file available for ${scenario.id}"
+                        }
+
+                        // 3. Evaluate performance thresholds
+                        if (jmeterStatus == 0 && fileExists(jtlFile)) {
+
+                            def gateStatus = bat(
+                                returnStatus: true,
+                                script: """
+                                    powershell.exe -NoProfile -ExecutionPolicy Bypass ^
+                                    -File "scripts\\Evaluate-Performance.ps1" ^
+                                    -JtlPath "${jtlFile}"
+                                """
+                            )
+
+                            if (gateStatus != 0) {
+                                echo "PERFORMANCE GATE FAILED: ${scenario.id}"
+                                failedScenarios.add("${scenario.id} - Performance Gate")
+                            } else {
+                                echo "PERFORMANCE GATE PASSED: ${scenario.id}"
+                            }
+
+                        } else {
+                            echo "Performance Gate skipped: ${scenario.id}"
+                        }
+
+                        echo "Completed scenario: ${scenario.id}"
+                    }
+
+                    // Final summary
+                    echo "========================================"
+                    echo "MULTI-SCENARIO EXECUTION SUMMARY"
+                    echo "========================================"
+
+                    if (failedScenarios.size() > 0) {
+
+                        echo "Failed scenarios:"
+                        failedScenarios.each { failure ->
+                            echo "FAIL: ${failure}"
+                        }
+
+                        error(
+                            "Performance pipeline failed. " +
+                            "${failedScenarios.size()} failure(s) detected."
+                        )
+
+                    } else {
+                        echo "All seven scenarios completed successfully."
+                    }
+                }
             }
         }
     }
 
     post {
+
         always {
-            archiveArtifacts artifacts: 'Results/**,Reports/**',
-                             allowEmptyArchive: true
+            echo 'Archiving all available JMeter results and reports'
+
+            archiveArtifacts(
+                artifacts: 'Results/**,Reports/**',
+                allowEmptyArchive: true
+            )
         }
 
         success {
-            echo 'JMeter Smoke Test completed successfully!'
+            echo 'All seven JMeter performance scenarios PASSED!'
         }
 
         failure {
-            echo 'JMeter Smoke Test failed. Check Console Output.'
+            echo 'One or more JMeter scenarios failed. Check Console Output.'
         }
     }
 }
