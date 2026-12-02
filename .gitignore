@@ -1,0 +1,17 @@
+# JMeter execution results
+*.jtl
+*.log
+
+# Generated HTML reports
+Reports/
+report-output/
+
+# Temporary files
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
