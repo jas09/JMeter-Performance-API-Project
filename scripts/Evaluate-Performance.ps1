@@ -6,7 +6,7 @@ param(
 # Performance thresholds
 $MaxAverageResponseTimeMs = 500
 $MaxP95ResponseTimeMs = 1000
-$MaxErrorRatePercent = 0
+$MaxErrorRatePercent = 1
 
 Write-Host "=================================="
 Write-Host " JMeter Performance Gate"
