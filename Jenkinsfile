@@ -28,6 +28,12 @@ pipeline {
                     // All seven scenarios
                     def scenarios = [
                         [id: 'Smoke',      plan: 'Smoke_Test.jmx'],
+						[id: 'Baseline',   plan: 'Baseline_Test.jmx'],
+                        [id: 'Load',       plan: 'Load_Test.jmx'],
+                        [id: 'Peak_Load',  plan: 'Peak_Load_Test.jmx'],
+                        [id: 'Stress_60',  plan: 'Stress_Test_60.jmx'],
+                        [id: 'Spike',      plan: 'Spike_Test.jmx'],
+                        [id: 'Soak',       plan: 'Soak_Test.jmx']
                     ]
 
                     def failedScenarios = []
