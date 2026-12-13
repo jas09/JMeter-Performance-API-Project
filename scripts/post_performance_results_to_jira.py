@@ -45,8 +45,9 @@ def main():
     lines.extend([
         "",
         f"Total Scenarios Executed: {len(jtl_files)}",
-        f"Jenkins Build URL: {build_url}",
-        f"Grafana Dashboard: {grafana_url}",
+        "Jenkins Build URL:", build_url,
+        "",
+        "Grafana Dashboard:", grafana_url,
         "",
         "Refer to the Grafana dashboard for detailed performance analysis including response times, throughput, error trends, active users, and percentile metrics."
     ])
@@ -60,10 +61,10 @@ def main():
             "content": content}}
 
     response = requests.post(jira_url,auth=(jira_email, jira_token),headers={"Accept": "application/json"},json=payload,timeout=30)
-    print(f"Issue Key: {issue_key}")
-    print(f"Jira URL: {jira_url}")
-    print(f"Status Code: {response.status_code}")
-    print(f"Response Body: {response.text}")
+    # print(f"Issue Key: {issue_key}")
+    # print(f"Jira URL: {jira_url}")
+    # print(f"Status Code: {response.status_code}")
+    # print(f"Response Body: {response.text}")
     response.raise_for_status()
     comment_id = response.json().get("id")
     print(f"Jira comment successfully created: {comment_id}")
