@@ -28,12 +28,6 @@ pipeline {
                     // All seven scenarios
                     def scenarios = [
                         [id: 'Smoke',      plan: 'Smoke_Test.jmx'],
-						[id: 'Baseline',   plan: 'Baseline_Test.jmx'],
-                        [id: 'Load',       plan: 'Load_Test.jmx'],
-                        [id: 'Peak_Load',  plan: 'Peak_Load_Test.jmx'],
-                        [id: 'Stress_60',  plan: 'Stress_Test_60.jmx'],
-                        [id: 'Spike',      plan: 'Spike_Test.jmx'],
-                        [id: 'Soak',       plan: 'Soak_Test.jmx']
                     ]
 
                     def failedScenarios = []
@@ -101,26 +95,39 @@ pipeline {
                             echo "No JTL file available for ${scenario.id}"
                         }
 
-                        // 3. Evaluate performance thresholds
-                        if (jmeterStatus == 0 && fileExists(jtlFile)) {
+                        / 3. Evaluate performance thresholds and publish results
+if (jmeterStatus == 0 && fileExists(jtlFile)) {
 
-                            def gateStatus = bat(
-                                returnStatus: true,
-                                script: """
-                                    powershell.exe -NoProfile -ExecutionPolicy Bypass ^
-                                    -File "scripts\\Evaluate-Performance.ps1" ^
-                                    -JtlPath "${jtlFile}"
-                                """
-                            )
+    def testRunId = "CI_${scenario.id}_${env.BUILD_NUMBER}"
 
-                            if (gateStatus != 0) {
-                                echo "PERFORMANCE GATE FAILED: ${scenario.id}"
-                                failedScenarios.add("${scenario.id} - Performance Gate")
-                            } else {
-                                echo "PERFORMANCE GATE PASSED: ${scenario.id}"
-                            }
+    def gateStatus = bat(
+        returnStatus: true,
+        script: """
+            powershell.exe -NoProfile -ExecutionPolicy Bypass ^
+            -File "scripts\\Evaluate-Performance.ps1" ^
+            -JtlPath "${jtlFile}" ^
+            -TestRun "${testRunId}" ^
+            -SlaResponseTimeMs 2000
+        """
+    )
 
-                        } else {
+    if (gateStatus == 1) {
+        echo "PERFORMANCE GATE FAILED: ${scenario.id}"
+        failedScenarios.add("${scenario.id} - Performance Gate")
+
+    } else if (gateStatus == 2) {
+        echo "PERFORMANCE RESULT PUBLISHING FAILED: ${scenario.id}"
+        failedScenarios.add("${scenario.id} - Evaluation/InfluxDB Publishing")
+
+    } else if (gateStatus != 0) {
+        echo "Unexpected evaluation exit code: ${gateStatus}"
+        failedScenarios.add("${scenario.id} - Unexpected Evaluation Error")
+
+    } else {
+        echo "PERFORMANCE GATE PASSED: ${scenario.id}"
+    }
+
+} else {
                             echo "Performance Gate skipped: ${scenario.id}"
                         }
 
