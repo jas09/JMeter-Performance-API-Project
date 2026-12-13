@@ -4,8 +4,7 @@ pipeline {
     environment {
         JMETER_HOME = 'D:\\Softwares\\apache-jmeter-5.6.3\\apache-jmeter-5.6.3'
 		GRAFANA_URL = 'http://localhost:3001/d/JAS/jmeter-performance-dashboard-7-scenarios'
-		JIRA_EMAIL = credentials('jira-account-email')
-		JIRA_API_TOKEN = credentials('jira-api-creds')
+		
     }
 
     stages {
@@ -161,6 +160,11 @@ pipeline {
 			script {
             env.PIPELINE_RESULT = currentBuild.currentResult
 			}
+			withCredentials([
+				usernamePassword(
+					credentialsId: 'jira-api-creds',
+					usernameVariable: 'JIRA_EMAIL',
+					passwordVariable: 'JIRA_API_TOKEN')])
 			bat 'python scripts\\post_performance_results_to_jira.py'
         }
 
