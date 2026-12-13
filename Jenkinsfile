@@ -165,7 +165,9 @@ pipeline {
 					credentialsId: 'jira-api-creds',
 					usernameVariable: 'JIRA_EMAIL',
 					passwordVariable: 'JIRA_API_TOKEN')])
-			bat 'python scripts\\post_performance_results_to_jira.py'
+				{
+				bat 'python scripts\\post_performance_results_to_jira.py'
+				}
         }
 
         success {
